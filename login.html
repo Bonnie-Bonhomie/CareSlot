@@ -2,9 +2,11 @@
 <main class="wrap"><form class="form card" id="f"><h1>Log in</h1>
 <label for="e">Email</label><input id="e" type="email" required autocomplete="email">
 <label for="p">Password</label><input id="p" type="password" required autocomplete="current-password">
-<p class="err" id="er"></p><button class="btn pri" style="width:100%">Log in</button>
+<p class="err" id="er"></p><button type="submit" class="btn pri" style="width:100%">Log in</button>
 <p style="margin-top:1rem">New patient? <a href="register.html">Create an account</a></p></form></main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="appKeys.js"></script><script src="common.js"></script>
 <script>start(null,({user,role})=>{if(user)location.href=home(role);
 $("#f").onsubmit=async e=>{e.preventDefault();$("#er").textContent="";
- try{await auth.signInWithEmailAndPassword($("#e").value,$("#p").value)}catch(x){$("#er").textContent=x.message.replace("Firebase: ","")}}})</script></body></html>
+ const stopLoading=buttonLoading($("#f").querySelector('button[type="submit"]'),"Logging in...");
+ try{await auth.signInWithEmailAndPassword($("#e").value,$("#p").value)}
+ catch(x){$("#er").textContent=x.message.replace("Firebase: ","")}finally{stopLoading()}}})</script></body></html>

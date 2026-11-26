@@ -2,14 +2,15 @@
 <main class="wrap"><h1>Find a doctor</h1><p>Search by name or specialty, then choose a date and time.</p>
 <input id="q" placeholder="Search doctors" aria-label="Search doctors" style="margin-bottom:1rem"><div class="grid" id="dg"></div></main>
 <dialog id="dlg"></dialog><footer class="foot" id="foot"></footer>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="common.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="appKeys.js"></script><script src="common.js"></script>
 <script>start(null,({user,role})=>{
  let all=[];const dlg=$("#dlg");
  const draw=()=>{const q=$("#q").value.toLowerCase(),f=all.filter(d=>(d.name+d.specialty).toLowerCase().includes(q));
   $("#dg").innerHTML=f.length?f.map(d=>doctorCard(d)+`<button class="btn pri" data-id="${d.id}">Book appointment</button></article>`).join(""):'<div class="empty">No doctors found.</div>';
-  $("#dg").querySelectorAll("[data-id]").forEach(b=>b.onclick=()=>role==="guest"?location.href="login.html":role!=="patient"?toast("Log in as a patient to book"):book(all.find(d=>d.id===b.dataset.id)))};
+  $("#dg").querySelectorAll("[data-id]").forEach(b=>b.onclick=()=>role==="guest"?location.href="login.html":role!=="patient"?toast("Only patient accounts can book appointments"):book(all.find(d=>d.id===b.dataset.id)))};
  $("#q").oninput=draw;
- db.collection("doctors").onSnapshot(s=>{all=s.docs.map(d=>({id:d.id,...d.data()}));draw()});
+ db.collection("doctors").onSnapshot(s=>{all=s.docs.map(d=>({id:d.id,...d.data()})).filter(d=>d.approved!==false);draw()},
+  e=>$("#dg").innerHTML=`<div class="empty err">${esc(e.message)}</div>`);
  function book(d){
   const today=new Date().toISOString().slice(0,10);let time=null;
   dlg.innerHTML=`<h2>Book Dr. ${esc(d.name)}</h2><p>${esc(d.specialty)} · ${d.days.map(i=>DAYS[i]).join(", ")}</p>
@@ -26,9 +27,11 @@
    $("#sl").innerHTML=out.join("");
    $("#sl").querySelectorAll("button").forEach(x=>x.onclick=()=>{time=x.dataset.t;$("#sl").querySelectorAll("button").forEach(y=>y.classList.toggle("on",y===x));$("#ok").disabled=false})};
   $("#ok").onclick=async()=>{const date=$("#dt").value,id=`${d.id}_${date}_${time.replace(":","")}`;
+   $("#er").textContent="";const stopLoading=buttonLoading($("#ok"),"Booking...");let refreshSlots=false;
    try{await db.runTransaction(async tx=>{const r=db.collection("booked").doc(id);
      if((await tx.get(r)).exists)throw new Error("That slot was just taken. Pick another time.");
      tx.set(r,{doctorId:d.id,date,time});
      tx.set(db.collection("appointments").doc(id),{patientId:user.uid,patientName:user.displayName||user.email,doctorId:d.id,doctorName:d.name,specialty:d.specialty,date,time,reason:$("#rs").value,status:"pending",createdAt:TS()})});
-    location.href="appointments.html"}catch(x){$("#er").textContent=x.message;$("#dt").onchange()}};
+    location.href="appointments.html"}catch(x){$("#er").textContent=x.message;refreshSlots=true}finally{stopLoading()}
+   if(refreshSlots)$("#dt").onchange()};
  }})</script></body></html>

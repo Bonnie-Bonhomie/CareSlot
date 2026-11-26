@@ -1,8 +1,8 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>Dashboard – CareSlot</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"></head><body><header class="bar" id="top"></header>
 <main class="wrap"><h1>Administrator dashboard</h1>
-<div class="tabs"><button class="btn pri" data-t="a">Appointments</button><button class="btn" data-t="d">Doctors</button><button class="btn" data-t="p">Patients</button></div>
+<div class="tabs"><button class="btn pri" data-t="a">Appointments</button><button class="btn" data-t="r">Doctor applications</button><button class="btn" data-t="d">Doctors</button><button class="btn" data-t="p">Patients</button></div>
 <div id="pane"></div></main><dialog id="dlg"></dialog><footer class="foot" id="foot"></footer>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="common.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="appKeys.js"></script><script src="common.js"></script>
 <script>start(["admin"],()=>{
  const dlg=$("#dlg"),pane=$("#pane");
  function tab(t){unsubs.forEach(u=>u());unsubs=[];
@@ -10,6 +10,15 @@
   if(t==="a"){pane.innerHTML='<div class="list" id="al"></div>';watchAppts($("#al"),null,null,true)}
   if(t==="p"){pane.innerHTML='<div class="list" id="pl"></div>';
    unsubs.push(db.collection("users").onSnapshot(s=>{$("#pl").innerHTML=s.docs.map(d=>{const u=d.data();return`<div class="card item"><div><h3>${esc(u.name)}</h3><p style="margin:0">${esc(u.email)} · ${esc(u.role)}</p></div></div>`}).join("")||'<div class="empty">No patients registered.</div>'}))}
+  if(t==="r"){pane.innerHTML='<div class="list" id="rl"><div class="empty">Loading doctor applications…</div></div>';
+   unsubs.push(db.collection("doctorRequests").where("status","==","pending").onSnapshot(s=>{
+    const rows=s.docs.map(d=>({id:d.id,...d.data()})),list=$("#rl");
+    list.innerHTML=rows.map(d=>`<div class="card item"><div><h3>${esc(d.name)} <span class="tag">${esc(d.specialty)}</span></h3>
+     <p style="margin:0">${esc(d.email)} · ${d.days.map(i=>DAYS[i]).join(", ")} · ${esc(d.start)}–${esc(d.end)}</p>${d.bio?`<p>${esc(d.bio)}</p>`:""}</div>
+     <div class="row"><button class="btn sm pri" data-approve="${d.id}">Approve</button><button class="btn sm bad" data-reject="${d.id}">Reject</button></div></div>`).join("")||'<div class="empty">No pending doctor applications.</div>';
+    list.querySelectorAll("[data-approve]").forEach(b=>b.onclick=()=>review(rows.find(d=>d.id===b.dataset.approve),"approved",b));
+    list.querySelectorAll("[data-reject]").forEach(b=>b.onclick=()=>review(rows.find(d=>d.id===b.dataset.reject),"rejected",b));
+   },e=>$("#rl").innerHTML=`<div class="empty err">${esc(e.message)}</div>`))}
   if(t==="d"){pane.innerHTML='<button class="btn pri" id="add">Add doctor</button><div class="list" id="dl" style="margin-top:1rem"></div>';
    $("#add").onclick=()=>form();
    unsubs.push(db.collection("doctors").onSnapshot(s=>{const rows=s.docs.map(d=>({id:d.id,...d.data()}));
@@ -25,9 +34,30 @@
   <label for="a4">Short bio</label><textarea id="a4" rows="2">${esc(d.bio)}</textarea>
   <label>Available days</label><div class="days">${DAYS.map((n,i)=>`<label><input type="checkbox" value="${i}" ${days.includes(i)?"checked":""}>${n}</label>`).join("")}</div>
   <div class="row"><div><label for="a5">From</label><input id="a5" type="time" required value="${d.start||"09:00"}"></div><div><label for="a6">To</label><input id="a6" type="time" required value="${d.end||"16:00"}"></div></div>
-  <div class="row" style="margin-top:1rem"><button class="btn pri">Save doctor</button><button type="button" class="btn" id="no">Close</button></div></form>`;
+  <p class="err" id="de" role="alert"></p><div class="row" style="margin-top:1rem"><button type="submit" class="btn pri" id="save">Save doctor</button><button type="button" class="btn" id="no">Close</button></div></form>`;
   dlg.showModal();$("#no").onclick=()=>dlg.close();
   $("#df").onsubmit=async e=>{e.preventDefault();
-   const data={name:$("#a1").value,specialty:$("#a2").value,email:$("#a3").value.trim().toLowerCase(),bio:$("#a4").value,start:$("#a5").value,end:$("#a6").value,days:[...dlg.querySelectorAll(".days input:checked")].map(x=>+x.value)};
-   d.id?await db.collection("doctors").doc(d.id).update(data):await db.collection("doctors").add(data);dlg.close();toast("Saved")}}
+   const stopLoading=buttonLoading($("#save"),d.id?"Saving doctor...":"Adding doctor...");$("#de").textContent="";
+   try{const data={name:$("#a1").value,specialty:$("#a2").value,email:$("#a3").value.trim().toLowerCase(),bio:$("#a4").value,start:$("#a5").value,end:$("#a6").value,days:[...dlg.querySelectorAll(".days input:checked")].map(x=>+x.value)};
+    data.approved=true;
+    d.id?await db.collection("doctors").doc(d.id).update(data):await db.collection("doctors").add(data);dlg.close();toast("Saved")}
+   catch(x){$("#de").textContent=x.message.replace("Firebase: ","")}finally{stopLoading()}}}
+ async function review(application,status,button){
+  if(status==="rejected"&&!confirm(`Reject the application from ${application.name}?`))return;
+  const stopLoading=buttonLoading(button,status==="approved"?"Approving...":"Rejecting...");
+  try{
+   const batch=db.batch(),requestRef=db.collection("doctorRequests").doc(application.uid);
+   batch.update(requestRef,{status,reviewedAt:TS()});
+   batch.update(db.collection("users").doc(application.uid),{
+    role:status==="approved"?"doctor":"patient",doctorApplicationStatus:status
+   });
+   if(status==="approved")batch.set(db.collection("doctors").doc(application.uid),{
+    uid:application.uid,name:application.name,email:application.email,specialty:application.specialty,
+    bio:application.bio,days:application.days,start:application.start,end:application.end,
+    approved:true,createdAt:application.createdAt,approvedAt:TS()
+   });
+   await batch.commit();toast(status==="approved"?"Doctor approved":"Application rejected");
+  }catch(x){toast(`Could not ${status==="approved"?"approve":"reject"} application: ${x.message.replace("Firebase: ","")}`)}
+  finally{stopLoading()}
+ }
  document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>tab(b.dataset.t));tab("a")})</script></body></html>

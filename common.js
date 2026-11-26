@@ -1,5 +1,13 @@
 // Shared by every page. Paste your Firebase web config below.
-const firebaseConfig={apiKey:"YOUR_API_KEY",authDomain:"YOUR_PROJECT.firebaseapp.com",projectId:"YOUR_PROJECT",appId:"YOUR_APP_ID"};
+const firebaseConfig = {
+  apiKey: window.appKeys.apiKey,
+  authDomain: "careslot-d2ae0.firebaseapp.com",
+  projectId: "careslot-d2ae0",
+  storageBucket: "careslot-d2ae0.firebasestorage.app",
+  messagingSenderId: "36695355920",
+  appId: "1:36695355920:web:e593fb58bd60dbfb509095",
+  measurementId: "G-B7SH6GE4SD"
+};
 firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.firestore(),TS=()=>firebase.firestore.FieldValue.serverTimestamp();
 const $=s=>document.querySelector(s);
@@ -11,20 +19,38 @@ const page=location.pathname.split("/").pop()||"index.html";
 let unsubs=[];
 function toast(m){let t=$("#toast");if(!t){t=document.createElement("div");t.id="toast";t.setAttribute("role","status");document.body.append(t)}
   t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2500)}
+function buttonLoading(button,label){
+  const original=button.textContent;
+  button.disabled=true;button.classList.add("loading");button.setAttribute("aria-busy","true");button.textContent=label;
+  return()=>{button.disabled=false;button.classList.remove("loading");button.removeAttribute("aria-busy");button.textContent=original};
+}
 
 // Resolve who is signed in, draw header/footer, enforce page access, then run cb(ctx)
 function start(allowed,cb){
   auth.onAuthStateChanged(async user=>{
-    let role="guest",myDoc=null;
+    let role="guest",myDoc=null,statusMessage="";
     if(user){
-      role="patient";
       const p=await db.collection("users").doc(user.uid).get();
       if(p.exists&&p.data().role==="admin")role="admin";
-      else{const d=await db.collection("doctors").where("email","==",user.email).get();
-        if(!d.empty){role="doctor";myDoc={id:d.docs[0].id,...d.docs[0].data()}}}
+      else{
+        const d=await db.collection("doctors").where("email","==",user.email.toLowerCase()).get();
+        if(!d.empty){role="doctor";myDoc={id:d.docs[0].id,...d.docs[0].data()}}
+        else{
+          role=p.exists&&p.data().role==="doctor_pending"?"doctor_pending":"patient";
+          if(p.exists&&p.data().doctorApplicationStatus==="rejected")
+            statusMessage="Your doctor application was not approved. You can still use CareSlot as a patient.";
+        }
+      }
     }
     if(allowed&&!allowed.includes(role)){location.href=user?"index.html":"login.html";return}
-    drawChrome(user,role);cb({user,role,myDoc});
+    drawChrome(user,role);
+    document.getElementById("account-status")?.remove();
+    if(role==="doctor_pending"||statusMessage){
+      const notice=document.createElement("p");notice.id="account-status";notice.className="status-banner";
+      notice.setAttribute("role","status");notice.textContent=statusMessage||"Your doctor application is awaiting administrator approval. Your profile will appear to patients after it is approved.";
+      $("#top").after(notice);
+    }
+    cb({user,role,myDoc});
   });
 }
 function drawChrome(user,role){

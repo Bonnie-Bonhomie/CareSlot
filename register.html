@@ -1,13 +1,37 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>Register – CareSlot</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"></head><body><header class="bar" id="top"></header>
-<main class="wrap"><form class="form card" id="f"><h1>Create patient account</h1>
+<main class="wrap"><form class="form card" id="f"><h1>Create account</h1>
+<label for="role">Account type</label><select id="role"><option value="patient">Patient</option><option value="doctor">Doctor (requires admin approval)</option></select>
 <label for="n">Full name</label><input id="n" required autocomplete="name">
 <label for="e">Email</label><input id="e" type="email" required autocomplete="email">
 <label for="p">Password (6+ characters)</label><input id="p" type="password" minlength="6" required autocomplete="new-password">
-<p class="err" id="er"></p><button class="btn pri" style="width:100%">Register</button>
+<section id="doctor-fields" hidden>
+<h2 style="margin-top:1rem">Doctor application</h2>
+<label for="specialty">Specialty</label><input id="specialty">
+<label for="bio">Short bio</label><textarea id="bio" rows="2"></textarea>
+<label>Available days</label><div class="days" id="days"></div>
+<div class="row"><div><label for="start">From</label><input id="start" type="time" value="09:00"></div><div><label for="end">To</label><input id="end" type="time" value="16:00"></div></div>
+</section>
+<p class="err" id="er"></p><button type="submit" class="btn pri" style="width:100%">Register</button>
 <p style="margin-top:1rem">Already registered? <a href="login.html">Log in</a></p></form></main>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="common.js"></script>
-<script>drawChrome(null,"guest");$("#f").onsubmit=async e=>{e.preventDefault();$("#er").textContent="";
- try{const c=await auth.createUserWithEmailAndPassword($("#e").value,$("#p").value);
-  await c.user.updateProfile({displayName:$("#n").value});
-  await db.collection("users").doc(c.user.uid).set({name:$("#n").value,email:$("#e").value,role:"patient",createdAt:TS()});
-  location.href="doctors.html"}catch(x){$("#er").textContent=x.message.replace("Firebase: ","")}}</script></body></html>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="appKeys.js"></script><script src="common.js"></script>
+<script>drawChrome(null,"guest");
+DAYS.forEach((day,i)=>$("#days").insertAdjacentHTML("beforeend",`<label><input type="checkbox" value="${i}" ${i>0&&i<6?"checked":""}>${day}</label>`));
+$("#role").onchange=()=>{const doctor=$("#role").value==="doctor",section=$("#doctor-fields");
+ section.hidden=!doctor;$("#specialty").required=doctor;$("#start").required=doctor;$("#end").required=doctor};
+$("#f").onsubmit=async e=>{e.preventDefault();$("#er").textContent="";
+ const isDoctor=$("#role").value==="doctor",name=$("#n").value.trim(),email=$("#e").value.trim().toLowerCase();
+ const days=[...$("#days").querySelectorAll("input:checked")].map(x=>+x.value);
+ if(isDoctor&&days.length===0){$("#er").textContent="Choose at least one available day.";return}
+ if(isDoctor&&$("#start").value>=$("#end").value){$("#er").textContent="End time must be later than start time.";return}
+ const stopLoading=buttonLoading($("#f").querySelector('button[type="submit"]'),isDoctor?"Submitting application...":"Creating account...");
+ try{const c=await auth.createUserWithEmailAndPassword(email,$("#p").value);
+  await c.user.updateProfile({displayName:name});
+  const batch=db.batch(),userRef=db.collection("users").doc(c.user.uid);
+  batch.set(userRef,{name,email,role:isDoctor?"doctor_pending":"patient",createdAt:TS()});
+  if(isDoctor)batch.set(db.collection("doctorRequests").doc(c.user.uid),{
+   uid:c.user.uid,name,email,specialty:$("#specialty").value.trim(),bio:$("#bio").value.trim(),
+   days,start:$("#start").value,end:$("#end").value,status:"pending",createdAt:TS()
+  });
+  await batch.commit();
+  location.href=isDoctor?"index.html":"doctors.html"
+ }catch(x){$("#er").textContent=x.message.replace("Firebase: ","")}finally{stopLoading()}}</script></body></html>

@@ -19,7 +19,7 @@
 <div class="sec row" style="justify-content:space-between"><h2 style="margin:0">Doctors on CareSlot</h2><a href="doctors.html">See all doctors</a></div>
 <div class="grid" id="dg"><div class="empty">Loading doctors…</div></div>
 </main><footer class="foot" id="foot"></footer>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="common.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="appKeys.js"></script><script src="common.js"></script>
 <script>start(null,()=>{db.collection("doctors").limit(3).get().then(s=>{
  $("#dg").innerHTML=s.empty?'<div class="empty">Doctors will appear here once the administrator adds them.</div>':s.docs.map(d=>doctorCard(d.data())+'<a class="btn pri" href="doctors.html">Book</a></article>').join("")
 }).catch(()=>$("#dg").innerHTML='<div class="empty">Add your Firebase config in common.js to load doctors.</div>')})</script></body></html>

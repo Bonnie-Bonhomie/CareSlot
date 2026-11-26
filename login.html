@@ -1,0 +1,10 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>Login – CareSlot</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"></head><body><header class="bar" id="top"></header>
+<main class="wrap"><form class="form card" id="f"><h1>Log in</h1>
+<label for="e">Email</label><input id="e" type="email" required autocomplete="email">
+<label for="p">Password</label><input id="p" type="password" required autocomplete="current-password">
+<p class="err" id="er"></p><button class="btn pri" style="width:100%">Log in</button>
+<p style="margin-top:1rem">New patient? <a href="register.html">Create an account</a></p></form></main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="common.js"></script>
+<script>start(null,({user,role})=>{if(user)location.href=home(role);
+$("#f").onsubmit=async e=>{e.preventDefault();$("#er").textContent="";
+ try{await auth.signInWithEmailAndPassword($("#e").value,$("#p").value)}catch(x){$("#er").textContent=x.message.replace("Firebase: ","")}}})</script></body></html>

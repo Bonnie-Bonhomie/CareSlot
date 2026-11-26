@@ -1,0 +1,33 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>Dashboard – CareSlot</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"></head><body><header class="bar" id="top"></header>
+<main class="wrap"><h1>Administrator dashboard</h1>
+<div class="tabs"><button class="btn pri" data-t="a">Appointments</button><button class="btn" data-t="d">Doctors</button><button class="btn" data-t="p">Patients</button></div>
+<div id="pane"></div></main><dialog id="dlg"></dialog><footer class="foot" id="foot"></footer>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="common.js"></script>
+<script>start(["admin"],()=>{
+ const dlg=$("#dlg"),pane=$("#pane");
+ function tab(t){unsubs.forEach(u=>u());unsubs=[];
+  document.querySelectorAll("[data-t]").forEach(b=>b.classList.toggle("pri",b.dataset.t===t));
+  if(t==="a"){pane.innerHTML='<div class="list" id="al"></div>';watchAppts($("#al"),null,null,true)}
+  if(t==="p"){pane.innerHTML='<div class="list" id="pl"></div>';
+   unsubs.push(db.collection("users").onSnapshot(s=>{$("#pl").innerHTML=s.docs.map(d=>{const u=d.data();return`<div class="card item"><div><h3>${esc(u.name)}</h3><p style="margin:0">${esc(u.email)} · ${esc(u.role)}</p></div></div>`}).join("")||'<div class="empty">No patients registered.</div>'}))}
+  if(t==="d"){pane.innerHTML='<button class="btn pri" id="add">Add doctor</button><div class="list" id="dl" style="margin-top:1rem"></div>';
+   $("#add").onclick=()=>form();
+   unsubs.push(db.collection("doctors").onSnapshot(s=>{const rows=s.docs.map(d=>({id:d.id,...d.data()}));
+    $("#dl").innerHTML=rows.map(d=>`<div class="card item"><div><h3>Dr. ${esc(d.name)} <span class="tag">${esc(d.specialty)}</span></h3><p style="margin:0">${esc(d.email)} · ${d.days.map(i=>DAYS[i]).join(", ")} · ${esc(d.start)}–${esc(d.end)}</p></div>
+     <div class="row"><button class="btn sm" data-e="${d.id}">Edit</button><button class="btn sm bad" data-x="${d.id}">Delete</button></div></div>`).join("")||'<div class="empty">No doctors yet. Add the first one.</div>';
+    $("#dl").querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>form(rows.find(r=>r.id===b.dataset.e)));
+    $("#dl").querySelectorAll("[data-x]").forEach(b=>b.onclick=async()=>{if(confirm("Delete this doctor?")){await db.collection("doctors").doc(b.dataset.x).delete();toast("Deleted")}})}))}
+ }
+ function form(d={}){const days=d.days||[1,2,3,4,5];
+  dlg.innerHTML=`<form id="df"><h2>${d.id?"Edit":"Add"} doctor</h2>
+  <label for="a1">Name</label><input id="a1" required value="${esc(d.name)}"><label for="a2">Specialty</label><input id="a2" required value="${esc(d.specialty)}">
+  <label for="a3">Login email (the doctor registers with this to see their schedule)</label><input id="a3" type="email" required value="${esc(d.email)}">
+  <label for="a4">Short bio</label><textarea id="a4" rows="2">${esc(d.bio)}</textarea>
+  <label>Available days</label><div class="days">${DAYS.map((n,i)=>`<label><input type="checkbox" value="${i}" ${days.includes(i)?"checked":""}>${n}</label>`).join("")}</div>
+  <div class="row"><div><label for="a5">From</label><input id="a5" type="time" required value="${d.start||"09:00"}"></div><div><label for="a6">To</label><input id="a6" type="time" required value="${d.end||"16:00"}"></div></div>
+  <div class="row" style="margin-top:1rem"><button class="btn pri">Save doctor</button><button type="button" class="btn" id="no">Close</button></div></form>`;
+  dlg.showModal();$("#no").onclick=()=>dlg.close();
+  $("#df").onsubmit=async e=>{e.preventDefault();
+   const data={name:$("#a1").value,specialty:$("#a2").value,email:$("#a3").value.trim().toLowerCase(),bio:$("#a4").value,start:$("#a5").value,end:$("#a6").value,days:[...dlg.querySelectorAll(".days input:checked")].map(x=>+x.value)};
+   d.id?await db.collection("doctors").doc(d.id).update(data):await db.collection("doctors").add(data);dlg.close();toast("Saved")}}
+ document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>tab(b.dataset.t));tab("a")})</script></body></html>

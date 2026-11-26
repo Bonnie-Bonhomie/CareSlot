@@ -1,0 +1,25 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>Home – CareSlot</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"></head><body><header class="bar" id="top"></header>
+<main class="wrap">
+<section class="hero2">
+ <div><h1>See a doctor without the waiting room.</h1>
+ <p>Browse specialists, pick an open time and track your booking from any phone or laptop. No calls, no paper forms, no queues.</p>
+ <div class="row"><a class="btn pri" href="doctors.html">Find a doctor</a><a class="btn" href="register.html">Create patient account</a></div></div>
+ <div class="mock" aria-hidden="true"><span class="tag">Cardiology</span><h3 style="margin-top:.6rem">Dr. Amina Bello</h3><p>Choose a time on Monday</p>
+  <div class="slots"><button class="btn sm" disabled>09:00</button><button class="btn sm on">09:30</button><button class="btn sm">10:00</button><button class="btn sm" disabled>10:30</button><button class="btn sm">11:00</button><button class="btn sm">11:30</button></div>
+  <button class="btn pri" style="width:100%;margin-top:1rem;pointer-events:none">Confirm booking</button></div>
+</section>
+<h2>How booking works</h2>
+<div class="steps"><div class="card"><h3>Create an account</h3><p>Register once with your name and email.</p></div>
+<div class="card"><h3>Pick a doctor and time</h3><p>Taken slots are greyed out, so you can't double book.</p></div>
+<div class="card"><h3>Track the status</h3><p>See pending, approved or cancelled in My appointments.</p></div></div>
+<h2>Built for everyone in the clinic</h2>
+<div class="grid"><div class="card"><h3>Patients</h3><p>Book, review history and cancel from anywhere.</p></div>
+<div class="card"><h3>Doctors</h3><p>See upcoming consultations and approve requests.</p></div>
+<div class="card"><h3>Administrators</h3><p>Manage doctors, patients and every appointment.</p></div></div>
+<div class="sec row" style="justify-content:space-between"><h2 style="margin:0">Doctors on CareSlot</h2><a href="doctors.html">See all doctors</a></div>
+<div class="grid" id="dg"><div class="empty">Loading doctors…</div></div>
+</main><footer class="foot" id="foot"></footer>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script src="common.js"></script>
+<script>start(null,()=>{db.collection("doctors").limit(3).get().then(s=>{
+ $("#dg").innerHTML=s.empty?'<div class="empty">Doctors will appear here once the administrator adds them.</div>':s.docs.map(d=>doctorCard(d.data())+'<a class="btn pri" href="doctors.html">Book</a></article>').join("")
+}).catch(()=>$("#dg").innerHTML='<div class="empty">Add your Firebase config in common.js to load doctors.</div>')})</script></body></html>

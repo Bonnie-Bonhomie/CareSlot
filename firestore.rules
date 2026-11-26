@@ -1,0 +1,28 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn(){ return request.auth != null; }
+    function isAdmin(){ return signedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'; }
+    function isDoctorOf(docId){ return signedIn() && get(/databases/$(database)/documents/doctors/$(docId)).data.email == request.auth.token.email; }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid && request.resource.data.role == 'patient';
+      allow update, delete: if isAdmin();
+    }
+    match /doctors/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /booked/{id} {
+      allow read, create: if signedIn();
+      allow delete: if signedIn();
+    }
+    match /appointments/{id} {
+      allow read: if signedIn() && (resource.data.patientId == request.auth.uid || isDoctorOf(resource.data.doctorId) || isAdmin());
+      allow create: if signedIn() && request.resource.data.patientId == request.auth.uid && request.resource.data.status == 'pending';
+      allow update: if signedIn() && (isAdmin() || isDoctorOf(resource.data.doctorId)
+                    || (resource.data.patientId == request.auth.uid && request.resource.data.status == 'cancelled'));
+    }
+  }
+}
